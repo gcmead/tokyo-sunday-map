@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5">
+<title>Sunday Tokyo · Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --gold: #B8860B;
+    --red: #B5562F;
+    --blue: #2A5A8C;
+    --green: #5E7F4B;
+    --ink: #1F1D1B;
+    --sans: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: var(--sans); }
+  body { display: flex; flex-direction: column; }
+  header {
+    background: var(--ink); color: white;
+    padding: 0.7rem 1rem; display: flex;
+    justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 0.4rem;
+  }
+  header h1 { font-size: 0.95rem; font-weight: 600; letter-spacing: 0.3px; }
+  header .sub { font-size: 0.7rem; color: #b0a896; letter-spacing: 0.5px; }
+  .legend {
+    display: flex; gap: 0.7rem; flex-wrap: wrap;
+    padding: 0.5rem 1rem; background: #f4efe5;
+    font-size: 0.72rem; color: #4a4540;
+    border-bottom: 1px solid #e6dfd0;
+  }
+  .legend label {
+    display: flex; align-items: center; gap: 0.3rem;
+    cursor: pointer; user-select: none;
+  }
+  .legend .swatch {
+    width: 12px; height: 12px; border-radius: 50%;
+    display: inline-block;
+  }
+  .legend .swatch.locked { background: var(--gold); border: 2px solid #8a6420; }
+  .legend .swatch.major { background: var(--red); }
+  .legend .swatch.bonus { background: var(--blue); }
+  .legend .swatch.station { background: white; border: 2px solid var(--ink); }
+  .legend input { margin: 0; }
+  .locate-btn {
+    margin-left: auto;
+    background: var(--ink); color: white; border: none;
+    padding: 0.3rem 0.6rem; border-radius: 4px;
+    font-family: var(--sans); font-size: 0.7rem;
+    cursor: pointer; letter-spacing: 0.3px;
+  }
+  .locate-btn:active { background: var(--red); }
+  #map { flex: 1; }
+  .leaflet-popup-content-wrapper { border-radius: 6px; padding: 0; }
+  .leaflet-popup-content { margin: 0; min-width: 260px; max-width: 320px; }
+  .popup {
+    padding: 0.9rem 1rem; font-family: var(--sans);
+    font-size: 0.82rem; line-height: 1.5;
+  }
+  .popup .badge {
+    display: inline-block; font-size: 0.6rem;
+    padding: 0.18rem 0.5rem; border-radius: 2px;
+    text-transform: uppercase; letter-spacing: 1px;
+    font-weight: 700; margin-bottom: 0.5rem;
+  }
+  .popup .badge.locked { background: #FBF1D5; color: #74531a; }
+  .popup .badge.major { background: #F5E0D2; color: #6b3a1c; }
+  .popup .badge.bonus { background: #DBE5F0; color: #1f4570; }
+  .popup .badge.station { background: #E6DFD0; color: #4a4540; }
+  .popup h3 { font-size: 1rem; margin-bottom: 0.4rem; color: var(--ink); }
+  .popup .when { font-size: 0.72rem; color: var(--red); font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 0.5rem; }
+  .popup .booking { font-size: 0.72rem; background: #FBF1D5; padding: 0.4rem 0.5rem; border-radius: 3px; margin-bottom: 0.6rem; color: #5a3e10; }
+  .popup .what { font-size: 0.78rem; color: #4a4540; margin-bottom: 0.5rem; }
+  .popup .why { font-size: 0.78rem; color: #4a4540; margin-bottom: 0.5rem; }
+  .popup .known { font-size: 0.78rem; color: #4a4540; margin-bottom: 0.5rem; }
+  .popup .section-label { font-weight: 700; color: var(--ink); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.4px; }
+  .popup .walk { font-size: 0.75rem; color: #5E7F4B; font-weight: 600; margin-top: 0.5rem; margin-bottom: 0.3rem; }
+  .popup .address { font-size: 0.72rem; color: #6a6055; margin-bottom: 0.4rem; font-style: italic; }
+  .popup .nav-link {
+    display: inline-block; margin-top: 0.3rem; margin-right: 0.6rem;
+    font-size: 0.72rem; color: var(--red); text-decoration: none;
+    font-weight: 600; letter-spacing: 0.3px;
+  }
+  .popup .book-link {
+    display: inline-block; margin-top: 0.3rem;
+    font-size: 0.72rem; color: var(--blue); text-decoration: none;
+    font-weight: 600; letter-spacing: 0.3px;
+  }
+  /* Custom marker styles */
+  .pin {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-family: var(--sans);
+    font-size: 0.7rem; font-weight: 700;
+  }
+  .pin.locked { background: var(--gold); width: 36px; height: 36px; font-size: 0.85rem; }
+  .pin.major { background: var(--red); }
+  .pin.bonus { background: var(--blue); width: 22px; height: 22px; font-size: 0.6rem; }
+  .pin.station { background: white; color: var(--ink); border: 2px solid var(--ink); width: 22px; height: 22px; font-size: 0.6rem; }
+  .pin.you { background: #2A8C4F; width: 18px; height: 18px; border: 3px solid white; box-shadow: 0 0 0 4px rgba(42,140,79,0.3); }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Sunday Tokyo · May 24</h1>
+    <div class="sub">3 locked: Pillow 13:00 · Moffu 15:30 · Goku 19:00</div>
+  </div>
+  <button class="locate-btn" id="locate">📍 Where am I</button>
+</header>
+
+<div class="legend">
+  <label><input type="checkbox" id="show-locked" checked> <span class="swatch locked"></span> Locked (3)</label>
+  <label><input type="checkbox" id="show-major" checked> <span class="swatch major"></span> Planned (11)</label>
+  <label><input type="checkbox" id="show-bonus" checked> <span class="swatch bonus"></span> Discovery (22)</label>
+  <label><input type="checkbox" id="show-station" checked> <span class="swatch station"></span> Stations (7)</label>
+</div>
+
+<div id="map"></div>
+
+<script>
+const PINS = [
+  // ============ LOCKED ============
+  { cat: 'locked', label: '1', name: 'Pillow Stand Aoyama (companion)', lat: 35.6644, lon: 139.7174,
+    when: '13:00 · ~2 hrs',
+    what: 'Custom pillow fitting on Aoyama-dōri. A small atelier where they measure neck curvature and sleep posture, then build a pillow to spec from natural fills (buckwheat hull, kapok, latex variants) over a fitted cover.',
+    why: 'Sleep quality is one of the few things you can carry home from Tokyo permanently. Custom-fit pillows are a Japanese sleep specialty going back decades.',
+    known: 'Built-on-the-spot construction, conservative aesthetic, repeat clientele who come back for adjustments.',
+    walk: '5 min from Omotesandō station · reading hour OR peel off to Koffee Mameya' },
+
+  { cat: 'locked', label: '2', name: 'Capybara Cafe Moffu ✅', lat: 35.6712, lon: 139.7045,
+    when: '15:30 sharp · 30 min slot · 2 people',
+    booking: '✅ CONFIRMED · ¥8,000 PREPAID (2 × ¥4,000 ticket + all-you-can-drink) · NO REFUNDS · Capybara Cafe is 1F only — cannot use Samoyed Cafe (2F) after',
+    what: 'A capybara petting and feeding cafe on Takeshita Street, ground floor of the Om169 Building. You sit at low cushions in a glass-walled room with capybaras lounging in a heated water area, feed them branches and treats, and stroke them while they soak.',
+    why: 'Capybaras are the world\'s largest rodent and famously placid — they tolerate handling well and lean in. This is the rare Tokyo animal café where the headline animal is the actual attraction.',
+    known: 'The largest capybara count in Japan; explicit feeding-and-petting interaction (not just looking); walk-in queue gets long, you have the reserved slot.',
+    address: 'Om169 Bldg 1F, 1-6-9 Jingumae, Shibuya-ku',
+    walk: 'From Pillow Stand: Chiyoda 1 stop Omotesandō → Meiji-Jingumae + 4 min walk · arrive 15:25' },
+
+  { cat: 'locked', label: '3', name: 'Wagyu Sukiyaki Goku Harajuku ✅', lat: 35.6709, lon: 139.7081,
+    when: '19:00 sharp · 6-seat counter · 2 adults',
+    booking: '✅ CONCIERGE CONFIRMED · 2 adults · cashless (credit card only) · cancel: notify concierge early',
+    what: 'A tiny 6-seat counter where one chef cooks A5 wagyu sukiyaki in front of you — slicing, searing in tare-glazed iron pot, lifting through whisked raw egg one piece at a time, then transitioning to rice in the second half.',
+    why: 'Counter intimacy with a single chef, pure single-tradition cuisine (no fusion), and one of the cleanest ways to eat top-grade wagyu. Matches your "counter intimacy + pure cuisine" pattern.',
+    known: 'A5 grade Japanese black wagyu, multi-stage sukiyaki where the pot evolves, and the rice closer that locals consider the actual point of the meal.',
+    address: '3-23-2 1F, Jingumae, Shibuya-ku · 渋⾕区神宮前3-23-2 1F',
+    walk: 'Yamanote 1 stop Omotesandō → Harajuku + 5 min walk · or 15 min walk via Cat Street · BE ON TIME' },
+
+  // ============ MAJOR — the planned spine ============
+  { cat: 'major', label: 'A', name: 'Hanazono Antique Market', lat: 35.6927, lon: 139.7038,
+    when: '~08:30 · Sunday-only · cash · ~45 min',
+    what: 'An open-air flea market held every Sunday in the gravel forecourt of Hanazono Shrine, a 17th-century Shinto shrine in Shinjuku\'s backstreets. ~30 vendors, mostly older men who have worked the market for decades.',
+    why: 'Real merchants selling real things at real prices — 1920s silk kimono fragments, Imari and Kutani porcelain, Meiji lacquer, tetsubin teapots. The opposite of a curated tourist market. the companion\'s market thread + your craft thread, with a real shot at one beautiful old thing.',
+    known: 'Vintage Japanese textiles especially kimono and obi; Edo and Meiji-era ceramics; absent of tourist tat. Bargaining respected but mild — 10-15% off list is the norm.',
+    walk: 'Hotel → Hamamatsuchō walk 8 min → Yamanote to Shinjuku 12 min → walk east 5 min · ~30 min total' },
+
+  { cat: 'major', label: 'B', name: 'Meiji Jingū', lat: 35.6764, lon: 139.6993,
+    when: '~09:45 · ~45 min through grounds',
+    what: 'Tokyo\'s defining Shinto shrine, built 1920 for Emperor Meiji and Empress Shōken. The buildings are quiet but the experience is the approach — a 1km gravel path through a planted forest of 100,000 trees donated from every prefecture in Japan in 1912.',
+    why: 'The forest is what people remember, not the shrine. You walk under cedars and the city\'s sound stops within 30 seconds. The largest torii in Japan stands at the entrance. May catch a Sunday wedding procession.',
+    known: 'The forest (a successful century-long urban afforestation); the cypress torii; Shinto weddings on weekends; the wine and sake barrel offerings displayed along the path.',
+    walk: 'From Hanazono: Yamanote 1 stop south to Harajuku + 3 min walk · ~15 min total' },
+
+  { cat: 'major', label: 'C', name: 'Streamer Coffee Harajuku', lat: 35.6690, lon: 139.7050,
+    when: '~11:00 · Sun 9-18 · seats',
+    what: 'Third-wave coffee shop launched by Hiroshi Sawada (former World Latte Art Champion), with a small Harajuku sit-down room. Espresso-focused, house-roasted beans.',
+    why: 'One of the few corridor coffee shops with actual seats. Natural sit-down stop after Meiji Jingū before lunch. Latte art is genuinely excellent.',
+    known: 'The Military Latte (matcha + espresso layered) — Sawada\'s signature, copied citywide; consistent espresso; small footprint that fills fast at peak.',
+    walk: '7 min walk from Meiji Jingū entrance toward Omotesandō' },
+
+  { cat: 'major', label: 'D', name: 'Harajuku Gyoza Lou', lat: 35.6680, lon: 139.7059,
+    when: '11:30 SHARP opening · cash · ~30 min',
+    what: 'A 30-year-old single-counter gyoza shop tucked off the Harajuku side streets. Two-line menu: fried or steamed, with nira (chive) or without. That\'s it.',
+    why: 'Genuinely cheap-perfect Tokyo lunch — six gyoza for ¥290 ($2), better than most ¥1500 gyoza in this city. Quick turn at the counter; you eat, pay, leave in 30 min. Hit at 11:30 sharp; by 12:15 the line is 30 deep but moves fast.',
+    known: 'Garlic-and-pork filling, hand-pleated wrappers cooked to a crisp lace bottom. Cash only. Counter only.',
+    address: '6-2-4 Jingumae, 3 min from Meiji-Jingumae exit 4',
+    walk: '5 min walk from Streamer Coffee' },
+
+  { cat: 'major', label: 'E', name: 'Omotesandō Architecture Walk', lat: 35.6678, lon: 139.7110,
+    when: '~12:00-13:00 · ~60 min on foot · no tickets',
+    what: 'Omotesandō is Tokyo\'s zelkova-lined "Champs-Élysées." Over twenty years it became the city\'s open-air gallery of contemporary luxury architecture — each luxury house hiring the best architect they could afford.',
+    why: 'No tickets, no queues, no museum — just a walk where you look up. Four world-class buildings within 800m.',
+    known: 'Four to hit: Tod\'s (Toyo Itō, crosshatched concrete) · Dior (SANAA, translucent veil) · Prada Aoyama (Herzog & de Meuron, diamond glass lattice) · Omotesandō Hills (Tadao Ando, walk the spiral interior).',
+    walk: 'Start Harajuku end, walk SE 15 min · lands you at Pillow Stand at 12:55' },
+
+  { cat: 'major', label: 'F', name: 'Koffee Mameya', lat: 35.6678, lon: 139.7117,
+    when: 'Sun 10-18 · stand only · 5-10 min',
+    what: 'Jewel-box coffee counter in a converted machiya tucked in a back lane off Omotesandō. Six standing positions, no seats. Owner Eiichi Kunitomo greets you, asks how you like your coffee, and chooses a roast from his cellar.',
+    why: 'Bean-as-omakase, the coffee equivalent of a sushi counter where the chef picks. Performance, education, and a single great cup. Worth a 10-min detour from Pillow Stand.',
+    known: 'Single-origin curation rotating 15+ roasters globally; unmarked machiya you must really want to find; deliberately slow ritual, no laptops.',
+    address: '4-15-3 Jingumae',
+    walk: 'Set back from Omotesandō main avenue — easy to miss. Slot during the companion\'s pillow appt OR between afternoon and dinner.' },
+
+  { cat: 'major', label: 'G', name: 'HIGASHIYA man (wagashi)', lat: 35.6660, lon: 139.7128,
+    when: 'Sun 11-19 · take-away or matcha counter',
+    what: 'Flagship retail of HIGASHIYA, Tokyo\'s most considered modern wagashi maker. Daily-steamed manju, seasonal nerikiri (sculpted bean-paste sweets), tiny matcha counter at back.',
+    why: 'Wagashi is the underrated half of Japanese craft food — flavour-restrained, season-driven, visually exact. Made every morning so peak texture. Matcha counter is a 15-min informal alternative to a tea ceremony.',
+    known: 'Hitokuchi-gashi single-bite wagashi in beautiful boxes; daily-steamed brown sugar manju that sells out by mid-afternoon; seasonal nerikiri by in-house artisan.',
+    address: '3-17-14 Minami-Aoyama (1 min from Omotesandō A4 exit)',
+    walk: 'Slot between Spiral Market and Pillow Stand, or after Moffu before Goku' },
+
+  { cat: 'major', label: 'H', name: 'Japan Traditional Crafts Aoyama Square', lat: 35.6724, lon: 139.7237,
+    when: 'Sun 11-19 · free entry',
+    what: 'Non-profit gallery-shop operated by the Association for the Promotion of Traditional Craft Industries — Japan\'s government-designated trade body. Permanent rotating display + retail of crafts from every prefecture, all "dentōteki kōgeihin" certified.',
+    why: 'The Breitling-moment applied to craft. Knives from Sakai, lacquer from Wajima, washi from Echizen, indigo from Tokushima, kumiko woodwork — all by certified master makers, all priced at what the maker actually charges, no markup.',
+    known: 'Authoritative provenance (officially certified); serious price discipline (cheapest place to buy a Sakai knife outside Sakai); quietest serious-shopping room in Tokyo.',
+    address: 'Akasaka 8-1-22',
+    walk: '5 min from Aoyama-Itchome station · slot before pillow OR end of afternoon' },
+
+  { cat: 'major', label: 'I', name: 'Spiral Market', lat: 35.6638, lon: 139.7184,
+    when: 'Sun 11-20 · Spiral Bldg 2F',
+    what: 'Retail floor of Spiral, Fumihiko Maki\'s iconic 1985 multi-purpose arts building. Focuses on small-batch Japanese design — kitchenware, textiles, stationery, glassware, ceramics from independent makers across Japan.',
+    why: 'Tightly curated, not a department store dump. You\'ll see things designed and made by one person or one studio. Gift opportunities + things-for-the-house.',
+    known: 'Long-running buyer relationships with independent Japanese designers; Maki\'s spiral interior is worth a look; proximity to HIGASHIYA man (3 min walk).',
+    address: 'Minami-Aoyama 5-6-23, Omotesandō B1 exit' },
+
+  { cat: 'major', label: 'J', name: 'Found MUJI Aoyama', lat: 35.6655, lon: 139.7141,
+    when: 'Sun 11-20',
+    what: 'MUJI\'s "Found" sub-brand — a curatorial program where buyers travel to remote regions, find anonymous craftspeople making excellent everyday objects, and bring them back as a rotating retail collection. Sold only at this flagship.',
+    why: 'The opposite of designer-brand shopping — baskets, ceramic bowls, hand-tools, textiles surfaced by MUJI\'s eye for quiet excellence. The discovery layer of Japanese craft, distilled.',
+    known: 'Annual themed collections (e.g. "Found in Korea," "Found in Aomori"); rotating stock so a given object may not return; prices reflect maker, not brand premium.',
+    walk: '3 min walk from Spiral Market' },
+
+  { cat: 'major', label: 'K', name: 'InterContinental Tokyo Bay (HOTEL)', lat: 35.6549, lon: 139.7591,
+    when: 'home base',
+    what: 'Your home base on Tokyo Bay. Yurikamome station directly off the 3rd-floor deck; JR Hamamatsuchō 8-min walk for Yamanote loop access.',
+    walk: 'End of night from Goku or Shibuya: JR Yamanote to Hamamatsuchō ~15 min + 8 min walk · last train ~midnight' },
+
+  // ============ BONUS — Shibuya / Harajuku discovery ============
+  { cat: 'bonus', label: '·', name: 'Komehyo Shibuya (pre-owned luxury)', lat: 35.6614, lon: 139.6986,
+    when: 'Sun 10:30-20:00 · 4 floors',
+    what: 'Shibuya flagship of Komehyo — Japan\'s largest pre-owned luxury chain, founded 1947, publicly traded. 4 floors: handbags, watches, jewelry, accessories. Every item authenticated in-house with provenance card.',
+    why: 'The Breitling-moment with authentication guarantee. Walk in not looking for anything and leave with a Chanel flap, Hermès Kelly, Cartier Tank — all real, fraction of new, no fakes anywhere in the building. companion-friendly sequel to yesterday.',
+    known: 'Most rigorous in-house authentication of any Japanese pre-owned chain; deep stock of Chanel/Hermès/LV/Cartier/Rolex; English-capable staff at Shibuya flagship; tax-free with passport.',
+    address: '23-3 Udagawa-cho, Shibuya-ku (near Don Quijote, Center Gai)',
+    walk: 'Shibuya station Hachiko exit · 5 min walk' },
+
+  { cat: 'bonus', label: '·', name: 'Nonbei Yokocho (Drunkard\'s Alley)', lat: 35.6597, lon: 139.7026,
+    when: 'Evenings only · cash typical',
+    what: 'Two narrow alleys of postwar shotengai-style bars built into the gap beside Shibuya station, directly under the JR Yamanote tracks. Most bars 2-6 seats, often a single proprietor pouring for regulars. ~30 bars in total.',
+    why: 'Counter intimacy at its purest — you pick a bar by what catches your eye through the noren and you\'re sitting elbow-to-elbow with the owner in under a minute. The Shibuya answer to Golden Gai but tighter, less tourist-saturated. Perfect pre- or post-Goku detour.',
+    known: 'Wooden Showa-era atmosphere preserved despite Shibuya\'s relentless redevelopment; the friendliness once you sit down (don\'t loiter outside — just go in); train rumble overhead you forget after the first drink.',
+    walk: '2 min from Shibuya Hachiko exit, under JR tracks toward Miyashita Park' },
+
+  { cat: 'bonus', label: '·', name: 'Shibuya Sky observation deck', lat: 35.6586, lon: 139.7029,
+    when: 'Best ~17:30-18:30 sunset · BOOK ONLINE',
+    what: '230-metre open-air rooftop deck at the top of Shibuya Scramble Square (Nikken Sekkei, 2019). 360° unobstructed views — Tokyo Tower, Skytree, Mt. Fuji on a clear day. Glass-walled corner perches let you stand at the edge.',
+    why: 'Best new viewing experience in Tokyo since Skytree opened. Open-air (not behind glass) means real wind, real light, real photographs. Sunset slot is THE moment but conflicts with Goku 19:00 — better banked for a separate evening earlier in the trip OR squeeze 17:00-17:45.',
+    known: 'Corner glass perch ("Edge"); sky pool reflection at sunset; timed-entry booking is essential — walk-up usually sold out.',
+    walk: 'Direct from Shibuya station Scramble Square exit (B6)' },
+
+  { cat: 'bonus', label: '·', name: '% Arabica Shibuya', lat: 35.6603, lon: 139.7016,
+    when: 'Sun 10-21',
+    what: 'Shibuya outpost of % Arabica, the Kyoto-rooted specialty roaster that exports its minimalist storefronts globally. House-roasted beans, espresso-led menu.',
+    why: 'Fast, excellent, recognizable. Drop in between Komehyo and Nonbei Yokocho. Fast-throughput (less ceremonial than Koffee Mameya, consistently good cup).',
+    known: '"Kyoto blend" house espresso; the often-photographed latte leaf art; the brand\'s global aesthetic standardization.',
+    walk: '5 min from Shibuya station, near Scramble Square' },
+
+  { cat: 'bonus', label: '·', name: 'Tower Knives Shibuya', lat: 35.6562, lon: 139.7077,
+    when: 'Sun 12-19',
+    what: 'Specialist Japanese-knife retailer in Shibuya, run by knife-trade veterans who speak fluent English. Stocks Sakai, Echizen, Tosa-forged kitchen knives — gyuto, santoku, deba, yanagiba — ¥10k entry to ¥80k+ master-smith. Free engraving.',
+    why: 'Cooking thread + craft thread, with someone who can explain the steel (white #2 vs blue #2 vs VG-10), the grind (single-bevel vs double), and what you\'d actually use it for. Opposite of a Tokyu Hands knife shelf.',
+    known: 'English-fluent staff who\'ll demo on radish; honyaki (water-quenched) high-end stock; free same-day engraving in Japanese script.',
+    address: '1-18-2 Higashi, Shibuya-ku',
+    walk: '8 min from Shibuya east exit' },
+
+  { cat: 'bonus', label: '·', name: 'MIYASHITA PARK + Shibuya Yokocho', lat: 35.6608, lon: 139.7037,
+    when: 'Daytime · park always open · shops Sun 11-21',
+    what: '2020 Nikken Sekkei redevelopment — four-block elevated rooftop park (sand court, bouldering wall, skate area, café) over three floors of retail (LV through Japanese streetwear), plus Shibuya Yokocho food alley along the ground perimeter with regional Japanese cuisine vendors.',
+    why: 'Architecturally interesting, daytime-friendly walk-through; lets you sample a couple of regional bites without committing to a meal. Rooftop is genuinely pleasant.',
+    known: 'The bouldering wall on the roof (you can watch climbs); Bonjour Records flagship inside; the curated yokocho vs the chaos of older Shibuya alleys.',
+    walk: '5 min from Shibuya station' },
+
+  { cat: 'bonus', label: '·', name: 'Design Festa Gallery (Harajuku)', lat: 35.6692, lon: 139.7080,
+    when: 'Sun 11-20 · free entry',
+    what: 'Independent two-building art gallery in a Harajuku backstreet, founded 1998 as year-round home for the Design Festa event. ~70 small rooms (some closet-sized), each rented week-to-week by individual artists for solo shows.',
+    why: 'Pure discovery zone. Rotating every few days, no curator, no theme — you walk through and let things catch your eye.',
+    known: 'Launching careers of young Japanese contemporary artists; the painted wrought-iron exterior (Instagram landmark); cafe-bar on ground floor for a beer between rooms.',
+    address: '3-20-18 Jingumae',
+    walk: '8 min from Harajuku / Meiji-Jingumae, behind Cat Street' },
+
+  { cat: 'bonus', label: '·', name: 'Yoyogi Park Sunday gate', lat: 35.6712, lon: 139.6953,
+    when: 'Sun afternoons · weather permitting · ~15 min',
+    what: 'Harajuku-side entrance of Yoyogi Park — broad open plaza just inside the gate. Sunday afternoons host the famous Tokyo Rockabilly Club, a crew of 60s-rockabilly dancers in slicked-back hair and leather jackets dancing to a portable boom box, alongside drum circles and other micro-scenes.',
+    why: 'Genuine street-level Tokyo subculture, not a tourist trap. Same crews have been dancing here for ~40 years. Free 15-min walkthrough between Meiji Jingū and lunch.',
+    known: 'Tokyo Rockabilly Club (active since 1980s); the park\'s vast lawn area; cherry blossoms in season (May is leafy and calm).',
+    walk: 'Across the bridge from Harajuku station, opposite Meiji Jingū' },
+
+  { cat: 'bonus', label: '·', name: 'Togo Shrine antique market (today, 4th Sun)', lat: 35.6717, lon: 139.7064,
+    when: '1st & 4th Sundays · TODAY · verify on day',
+    what: 'Smaller-scale antique flea market in the grounds of Togo Shrine, the 1940 Shinto shrine in Harajuku for Admiral Tōgō Heihachirō. ~30-50 vendors selling vintage Japanese ceramics, kimono, art books, militaria, lacquer, kitchen tools.',
+    why: 'Second antique market option, much closer than Hanazono — walkable from Meiji-Jingumae. If Hanazono didn\'t grab you, Togo is the same merchant world without the train ride. Smaller stock but better neighborhood.',
+    known: 'Wooded shrine grounds (pocket of calm inside Harajuku); 1st-and-4th-Sunday cadence; occasional weather cancellations — verify same day.',
+    address: '1-5-3 Jingumae',
+    walk: '5 min from Meiji-Jingumae · 8 min from Harajuku station' },
+
+  { cat: 'bonus', label: '·', name: 'Tokyu Plaza Omotesandō rooftop', lat: 35.6685, lon: 139.7066,
+    when: 'Daytime · 6F · free',
+    what: '2012 Hiroshi Nakamura-designed retail building at the Harajuku-Omotesandō crossing. Entrance is a tunnel of mirrored escalators (famous photo); 6F has a free open-air rooftop garden with seating.',
+    why: '15-min stop with a coffee. Quieter than you\'d guess from the chaos at street level. Best mid-altitude view of the Harajuku-Omotesandō intersection.',
+    known: 'The mirrored escalator entrance; the often-overlooked rooftop; the Nakamura design language.',
+    walk: 'At Harajuku-Omotesandō crossing' },
+
+  { cat: 'bonus', label: '·', name: 'Capyneko Harajuku (backup capybara — not needed)', lat: 35.6713, lon: 139.7044,
+    when: 'Sun 10-20 · BACKUP only',
+    what: 'Capybara-and-cat cafe directly next door to Moffu on Takeshita Street. 50 min slot vs Moffu\'s 30 min.',
+    why: 'Pinned only as backup-if-Moffu-cancelled. With Moffu CONFIRMED, you don\'t need this.',
+    walk: 'Adjacent to Moffu · phone 03-6271-5127' },
+
+  { cat: 'bonus', label: '·', name: 'Utsuwa Omusubi (Hanare) — ceramics', lat: 35.6647, lon: 139.7160,
+    when: 'Sun afternoons typically 13-19',
+    what: 'Small contemporary-ceramics shop in Minami-Aoyama, pairing functional tableware (cups, bowls, plates) with rotating seasonal exhibitions of single makers. Owner-curated, low-traffic.',
+    why: 'Opposite of Aoyama-flagship-luxury vibe. Likely the only customer for stretches; staff patient, explains the maker behind each piece. Discovery zone for one beautiful bowl to take home.',
+    known: 'Working with young Japanese ceramic artists; rotating exhibitions every 2-3 weeks; considered backstreet location.',
+    walk: 'Walk through Aoyama backstreets en route to/from Pillow Stand' },
+
+  { cat: 'bonus', label: '·', name: 'Cat Street (Harajuku → Shibuya)', lat: 35.6675, lon: 139.7060,
+    when: 'Daytime · 15-min stroll',
+    what: '800m back street paralleling Omotesandō between Harajuku and Shibuya, locally called "Cat Street" (Kyatto Sutorito). Lined with vintage clothing, indie sneakers, small Japanese labels, secondhand designer, cafés.',
+    why: 'Most efficient walk between Harajuku and Shibuya AND browse along the way. Stumble-find zone. Anchored by Ragtag (designer secondhand), Kinji and Flamingo (vintage), and a rotating cast of pop-ups.',
+    known: 'One of the few Tokyo retail streets not homogenized by chains; small label / vintage density; cafés tucked in alleys off the main lane.',
+    walk: '15 min end-to-end without stopping' },
+
+  { cat: 'bonus', label: '·', name: 'Ragtag Omotesandō', lat: 35.6650, lon: 139.7048,
+    when: 'Sun 11-20',
+    what: 'Omotesandō branch of Ragtag, Japan\'s most respected pre-owned designer chain. Two floors of curated secondhand — Japanese designers (Comme des Garçons, Yohji Yamamoto, Issey Miyake) and European houses (Margiela, Prada, Saint Laurent).',
+    why: 'Real finds at 30-50% off retail, all authenticated. Different inventory from Komehyo (less leather-goods, more ready-to-wear and avant-garde Japanese). Quieter shopping environment.',
+    known: 'Deepest Comme des Garçons secondhand stock in Tokyo; careful condition grading; Omotesandō location vs busier Shibuya branch.',
+    address: '6-14-2 Jingumae · on Cat Street' },
+
+  { cat: 'bonus', label: '·', name: 'Sou Sou Aoyama', lat: 35.6657, lon: 139.7138,
+    when: 'Sun 11-20',
+    what: 'Aoyama flagship of Sou Sou, Kyoto label using traditional Japanese fabrics for modern silhouettes — split-toe tabi shoes, modern hanten jackets, geometric tenugui cotton textiles, samue work-clothes.',
+    why: 'Looks like nowhere else. Aesthetic is recognizably Japanese without being costume — wearable in real life. The tabi-style shoes alone are a memorable Japan-only purchase.',
+    known: 'Original tabi sneakers (split-toe canvas shoes); collaborations with traditional Kyoto textile mills; geometric tenugui patterns that spread across Japanese design.',
+    walk: 'Aoyama side of Omotesandō' },
+
+  { cat: 'bonus', label: '·', name: 'Postalco (Tomigaya)', lat: 35.6660, lon: 139.6883,
+    when: 'Sun 12-19',
+    what: 'Small Tokyo studio-shop by American designer Mike Abelson (relocated to Tokyo early 2000s). Notebooks, wallets, snap rings, pressing boards, leather goods — every product designed in-house and made in Japan.',
+    why: 'Working-engineer\'s aesthetic — every object has a clear function and the design exists to serve it. Beautiful, slow, considered. The notebook-and-leather corner you can lose 20 minutes in.',
+    known: 'The pressing board (beloved cut-and-paste workspace); snap-pad ring binder; linen-covered notebooks; Abelson\'s slow-design philosophy.',
+    address: '2-10-3 Tomigaya',
+    walk: '10 min west of Yoyogi-koen — slight detour, worth it if already west' },
+
+  { cat: 'bonus', label: '·', name: 'AKOMEYA TOKYO (NEWoMan Shinjuku)', lat: 35.6896, lon: 139.7006,
+    when: 'Sun 10-22 · en route from Hanazono',
+    what: 'Lifestyle shop organized entirely around Japanese rice culture — heritage rice varieties by named farmer, rice-cooking kitchenware (donabe, copper, kamado-style), knives, ceramics, pickles, sake, condiments.',
+    why: '"Ordinary done beautifully" — everyday Japanese kitchen curated to a fault. Compact, focused, easy to find a great gift OR something for your own kitchen.',
+    known: 'Named-farmer rice display (buy a kilo of one specific farm); donabe collection; in-store café for onigiri lunch.',
+    address: 'NEWoMan Shinjuku, south exit of Shinjuku station',
+    walk: 'Slot on walk between Hanazono and Yamanote southbound' },
+
+  { cat: 'bonus', label: '·', name: 'Beams Japan Shinjuku', lat: 35.6906, lon: 139.7022,
+    when: 'Sun 11-20 · 6 floors',
+    what: 'Flagship of Beams\' "Japan" sub-brand — six-floor concept store dedicated entirely to Japan-made products. Floors: contemporary craft, food and sake, sneakers, ceramics, traditional crafts, gifts.',
+    why: 'One stop, six categories of excellent Japanese making, every item buyable. Stops you in your tracks. On the walk from Hanazono back to Shinjuku station.',
+    known: 'Food floor (regional Japanese snacks, small-brewery sake); sneaker floor (Japan-only Nike, limited drops); craft floor working with regional kogei makers.',
+    address: '3-32-6 Shinjuku',
+    walk: '5 min from Shinjuku east exit, on the way from Hanazono to Yamanote' },
+
+  { cat: 'bonus', label: '·', name: 'D&Department Shibuya (Hikarie 8F)', lat: 35.6592, lon: 139.7035,
+    when: 'Sun 11-20',
+    what: 'Shibuya outlet of D&Department, the influential design-as-philosophy retail concept founded by Kenmei Nagaoka. Thesis: products that last decades — durable Japanese ceramics, classic stationery, regional crafts, secondhand classic furniture.',
+    why: 'An argument made tangible. Every object is there because Nagaoka\'s team believes it will still be relevant in 30 years. A gentle counter-cultural shop in the middle of Shibuya.',
+    known: 'The d Mark certification for "long-life design"; "d travel" prefecture-by-prefecture craft guides; bilingual signage explaining the philosophy.',
+    address: 'Hikarie 8F, direct from Shibuya station' },
+
+  { cat: 'bonus', label: '·', name: 'La Vinería Aoyama (wine bar)', lat: 35.6647, lon: 139.7252,
+    when: 'Sun 17-23 · pre-dinner',
+    what: 'Small Italian-leaning wine bar in a quieter Aoyama backstreet — comfortable counter and a few tables. Deep list including natural wines and Etna producers, plus short menu of small plates (charcuterie, marinated vegetables, cheese).',
+    why: 'the companion\'s wine thread. One glass each before Goku if appetite holds. Counter intimacy with the owner pouring.',
+    known: 'Etna reds (Nerello Mascalese and Cappuccio) and natural Italian wines hard to find elsewhere in Tokyo; small-plate program that pairs with the list.',
+    walk: '10 min stroll from Spiral through quiet Aoyama blocks' },
+
+  { cat: 'bonus', label: '·', name: 'Daikanyama T-Site (Tsutaya)', lat: 35.6492, lon: 139.7022,
+    when: 'Sun 7-23',
+    what: 'Klein Dytham Architecture\'s 2011 redevelopment — Tsutaya bookstore split across three pavilions with magazine-archive wall on 2F, deep design/travel/art sections, Anjin wine bar inside (vintage magazines as decor). Log Road behind: indie shops along an old freight rail.',
+    why: 'The destination bookstore. You can sink into it for hours. Plus Anjin wine bar inside if you want a glass while you read.',
+    known: 'Architecture (white "T" facade is iconic); magazine wall; in-store Anjin wine bar; broader Daikanyama neighborhood.',
+    walk: 'From Shibuya: 1 stop Tōyoko line to Daikanyama · DON\'T LOSE TRACK — Goku 19:00' },
+
+  { cat: 'bonus', label: '·', name: 'SG Club Shibuya', lat: 35.6587, lon: 139.6987,
+    when: '~22:00 · WALK-IN ONLY post-19:30',
+    booking: 'Concierge confirmed — online booking only at 18:00 or 19:30. After 19:30 = walk-in only.',
+    what: 'Shingo Gokan\'s two-floor cocktail concept in Shibuya. Gokan is a globally top-ranked Japanese bartender (Angel\'s Share NYC alum); SG Club is his Tokyo flagship. Upstairs "Sip" is refined classics; downstairs "Guzzle" is louder and more playful.',
+    why: 'Cocktail thread. World-class drinks executed by a globally serious team in a setting designed for late-night drink-and-talk.',
+    known: 'Top-50-globally on World\'s 50 Best Bars; "Sip" / "Guzzle" / "Savor" tri-format; Gokan\'s whisky and pisco programs.',
+    walk: 'From Goku: Meiji-Jingumae Chiyoda → Omotesandō → Ginza to Shibuya · ~10 min · or 20-min walk' },
+
+  { cat: 'bonus', label: '·', name: 'Aman Tokyo lobby (Otemachi)', lat: 35.6843, lon: 139.7644,
+    when: 'Late-night · skip tonight, bank for slower evening',
+    what: '33F lobby of Aman Tokyo, top of Otemachi Tower. By Kerry Hill Architects — 30-metre washi-paper-screen ceiling lit from within, indoor garden, lounge overlooking Imperial Palace and city skyline. Lobby bar drinks from ~¥3,000.',
+    why: 'The most architecturally complete drink in the city. Worth a pilgrimage for the room alone. But SG Club is already tonight\'s late call — bank Aman for a slower evening earlier or later in the trip.',
+    known: 'Kerry Hill design; washi ceiling; the indoor garden; views over Imperial Palace.',
+    walk: '33F Otemachi Tower' },
+
+  // ============ STATIONS ============
+  { cat: 'station', label: 'S', name: 'Hamamatsuchō (JR Yamanote)', lat: 35.6553, lon: 139.7569,
+    when: 'hotel-side · 8 min walk',
+    what: 'JR Yamanote loop. To Shinjuku (Hanazono morning) ~12 min northbound; to Harajuku ~10 min northwest.' },
+
+  { cat: 'station', label: 'S', name: 'Shinjuku (JR + multiple)', lat: 35.6896, lon: 139.7006,
+    when: 'Hanazono · NEWoMan/AKOMEYA · Beams Japan',
+    what: '1 stop from Harajuku on Yamanote. Hanazono Shrine 5 min east of east exit. NEWoMan (AKOMEYA) south exit; Beams Japan 5 min east.' },
+
+  { cat: 'station', label: 'S', name: 'Harajuku (JR Yamanote)', lat: 35.6702, lon: 139.7027,
+    when: 'day entry after Hanazono',
+    what: 'Meiji Jingū at entrance. Cat Street south to Shibuya. Yoyogi Park gate across the bridge.' },
+
+  { cat: 'station', label: 'S', name: 'Meiji-Jingumae (Chiyoda)', lat: 35.6700, lon: 139.7060,
+    when: 'closest to Moffu · Goku · Streamer · Togo',
+    what: 'Chiyoda line direct to Omotesandō (1 stop) for the afternoon pivot.' },
+
+  { cat: 'station', label: 'S', name: 'Omotesandō', lat: 35.6657, lon: 139.7124,
+    when: 'Pillow 5 min · Spiral 3 min · HIGASHIYA 1 min · Koffee Mameya 4 min',
+    what: 'Three subway lines (Chiyoda/Ginza/Hanzomon). The afternoon hinge. Chiyoda 1 stop to Meiji-Jingumae for Moffu.' },
+
+  { cat: 'station', label: 'S', name: 'Aoyama-Itchome', lat: 35.6724, lon: 139.7237,
+    when: 'closest to Japan Traditional Crafts Aoyama Square',
+    what: 'East end of the Aoyama corridor.' },
+
+  { cat: 'station', label: 'S', name: 'Shibuya (JR + multiple)', lat: 35.6580, lon: 139.7016,
+    when: 'SG Club · Komehyo · Nonbei · MIYASHITA · D&Dept · Tower Knives · Sky · % Arabica',
+    what: 'Back to hotel: Yamanote to Hamamatsuchō ~15 min · last train ~midnight.' }
+];
+
+const map = L.map('map').setView([35.6700, 139.7100], 14);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap',
+  maxZoom: 19
+}).addTo(map);
+
+const groups = { locked: L.layerGroup(), major: L.layerGroup(), bonus: L.layerGroup(), station: L.layerGroup() };
+
+function appleMapsLink(lat, lon, name) {
+  return `https://maps.apple.com/?q=${encodeURIComponent(name)}&ll=${lat},${lon}`;
+}
+function googleMapsLink(lat, lon, name) {
+  return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}&query_place_id=${encodeURIComponent(name)}`;
+}
+
+PINS.forEach(p => {
+  const icon = L.divIcon({
+    className: '',
+    html: `<div class="pin ${p.cat}">${p.label}</div>`,
+    iconSize: p.cat === 'locked' ? [36, 36] : (p.cat === 'major' ? [28, 28] : [22, 22]),
+    iconAnchor: p.cat === 'locked' ? [18, 18] : (p.cat === 'major' ? [14, 14] : [11, 11])
+  });
+  const marker = L.marker([p.lat, p.lon], { icon });
+
+  const sections = [];
+  sections.push(`<span class="badge ${p.cat}">${p.cat === 'locked' ? 'LOCKED' : p.cat === 'major' ? 'planned' : p.cat === 'bonus' ? 'discovery' : 'station'}</span>`);
+  sections.push(`<h3>${p.name}</h3>`);
+  if (p.when) sections.push(`<div class="when">${p.when}</div>`);
+  if (p.booking) sections.push(`<div class="booking">${p.booking}</div>`);
+  if (p.what) sections.push(`<div class="what"><span class="section-label">What it is — </span>${p.what}</div>`);
+  if (p.why) sections.push(`<div class="why"><span class="section-label">Why for you — </span>${p.why}</div>`);
+  if (p.known) sections.push(`<div class="known"><span class="section-label">Known for — </span>${p.known}</div>`);
+  if (p.address) sections.push(`<div class="address">${p.address}</div>`);
+  if (p.walk) sections.push(`<div class="walk">↪ ${p.walk}</div>`);
+  if (p.cat !== 'station') {
+    sections.push(`<a class="nav-link" href="${appleMapsLink(p.lat, p.lon, p.name)}" target="_blank">Apple Maps →</a>`);
+    sections.push(`<a class="nav-link" href="${googleMapsLink(p.lat, p.lon, p.name)}" target="_blank">Google Maps →</a>`);
+  }
+  if (p.book) sections.push(`<br><a class="book-link" href="${p.book}" target="_blank">Book / reserve →</a>`);
+
+  marker.bindPopup(`<div class="popup">${sections.join('')}</div>`);
+  groups[p.cat].addLayer(marker);
+});
+
+groups.locked.addTo(map);
+groups.major.addTo(map);
+groups.bonus.addTo(map);
+groups.station.addTo(map);
+
+const all = PINS.map(p => [p.lat, p.lon]);
+map.fitBounds(all, { padding: [30, 30] });
+
+['locked', 'major', 'bonus', 'station'].forEach(cat => {
+  document.getElementById('show-' + cat).addEventListener('change', e => {
+    if (e.target.checked) groups[cat].addTo(map);
+    else map.removeLayer(groups[cat]);
+  });
+});
+
+// Live location — pin updates silently in background, button always re-centers on demand
+let userMarker = null;
+let userCircle = null;
+let watchId = null;
+let firstFix = true;
+
+const locateBtn = document.getElementById('locate');
+
+function startTracking() {
+  if (!navigator.geolocation) {
+    alert('Geolocation not supported on this device.');
+    return;
+  }
+  locateBtn.textContent = '📍 Locating…';
+  firstFix = true;
+  watchId = navigator.geolocation.watchPosition(pos => {
+    const { latitude, longitude, accuracy } = pos.coords;
+    if (userMarker) map.removeLayer(userMarker);
+    if (userCircle) map.removeLayer(userCircle);
+    userMarker = L.marker([latitude, longitude], {
+      icon: L.divIcon({ className: '', html: '<div class="pin you"></div>', iconSize: [18,18], iconAnchor: [9,9] })
+    }).addTo(map);
+    userCircle = L.circle([latitude, longitude], {
+      radius: accuracy, color: '#2A8C4F', fillColor: '#2A8C4F', fillOpacity: 0.1, weight: 1
+    }).addTo(map);
+    if (firstFix) {
+      map.setView([latitude, longitude], Math.max(map.getZoom(), 15));
+      firstFix = false;
+    }
+    // NEVER auto-recenter again — only when user taps the button
+    locateBtn.textContent = '📍 Re-center';
+  }, err => {
+    alert('Location error: ' + err.message);
+    locateBtn.textContent = '📍 Where am I';
+    watchId = null;
+  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 });
+}
+
+locateBtn.addEventListener('click', () => {
+  if (watchId === null) {
+    // First tap → start tracking
+    startTracking();
+  } else if (userMarker) {
+    // Subsequent taps → just re-center on current location (no map snap from GPS updates)
+    map.setView(userMarker.getLatLng(), Math.max(map.getZoom(), 15));
+  }
+});
+</script>
+
+</body>
+</html>
